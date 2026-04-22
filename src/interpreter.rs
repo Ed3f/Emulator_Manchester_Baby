@@ -187,25 +187,20 @@ pub fn parse_line(line: &str) -> Option<(usize, u32)> {
     // - word binaria codificata
     Some((addr, encode_instruction(op, operand)))
 }
+
 pub fn load_asm_to_memory(content: &str) -> [u32; MEMORY_SIZE] {
     let mut memory = [0u32; MEMORY_SIZE];
 
     for line in content.lines() {
         if let Some((addr, word)) = parse_line(line) {
-            let no_comment = line.split(';').next().unwrap_or("").trim();
 
-            if no_comment.contains("NUM") {
-                memory[addr] = word;
-            } else {
-                let shifted_addr = addr + 1;
-
-                if shifted_addr >= MEMORY_SIZE {
-                    eprintln!("Indirizzo fuori memoria dopo shift: {}", shifted_addr);
-                    process::exit(1);
-                }
-
-                memory[shifted_addr] = word;
+            if addr >= MEMORY_SIZE {
+                eprintln!("Indirizzo fuori memoria: {}", addr);
+                process::exit(1);
             }
+
+            // NIENTE SHIFT: istruzioni e dati vanno dove dicono
+            memory[addr] = word;
         }
     }
 

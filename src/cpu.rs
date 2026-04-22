@@ -18,6 +18,16 @@ impl CPU {
             halted: false,
         }
     }
+    pub fn is_halted(&self) -> bool {
+        self.halted
+    }
+    pub fn acc_value(&self) -> i32 {
+        self.acc
+    }
+    pub fn pc_value(&self) -> usize {
+        self.pc
+    }
+
 }
 //Decodifica una word di istruzione per estrarre l'operando e l'opcode.
 pub fn decode_operand(word: u32) -> u32 { 
@@ -30,45 +40,27 @@ pub fn decode_opcode(word: u32) -> u32 {
 }
 
 
-pub fn step (cpu : &mut CPU, memory: &mut [u32; MEMORY_SIZE]){
+pub fn step(cpu: &mut CPU, memory: &mut [u32; MEMORY_SIZE]) {
+    cpu.pc = (cpu.pc + 1) % MEMORY_SIZE;
     let instruction = memory[cpu.pc];
+
     let opcode = decode_opcode(instruction);
-    let operand = decode_operand(instruction);
-    
-    cpu.pc += 1; // Avanza il program counter
+    let operand = decode_operand(instruction) as usize;
 
     match opcode {
-    0b000 => { // JMP
-        cpu.pc = memory[operand as usize] as usize;
-    }
-    0b100 => { // JRP
-        cpu.pc = (cpu.pc as i32)
-            .wrapping_add(memory[operand as usize] as i32) as usize;
-    }
-    0b010 => { // LDN
-        cpu.acc = 0_i32.wrapping_sub(memory[operand as usize] as i32);
-    }
-    0b110 => { // STO
-        memory[operand as usize] = cpu.acc as u32;
-    }
-    0b001 => { // SUB
-        cpu.acc = cpu.acc.wrapping_sub(memory[operand as usize] as i32);
-    }
-    0b011 => { // CMP
-        if cpu.acc < 0 {
-            cpu.pc += 1;
+        0b000 => cpu.pc = memory[operand] as i32 as usize,                 // JMP
+        0b100 => cpu.pc = (cpu.pc as i32).wrapping_add(memory[operand] as i32) as usize, // JRP
+        0b010 => cpu.acc = (0i32).wrapping_sub(memory[operand] as i32),   // LDN
+        0b110 => memory[operand] = cpu.acc as u32,                        // STO
+        0b001 => cpu.acc = cpu.acc.wrapping_sub(memory[operand] as i32),  // SUB
+        0b011 => {
+            if cpu.acc < 0 {
+                cpu.pc = (cpu.pc + 1) % MEMORY_SIZE;
+            }
         }
+        0b111 => cpu.halted = true,                                       // STP
+        _ => { /* errore */ }
     }
-    0b111 => { // STP
-        cpu.halted = true;
-    }
-    _ => {
-        eprintln!("Opcode sconosciuto: {}", opcode);
-        process::exit(1);
-    }
-}
-
-
 }
 
 pub fn run(cpu: &mut CPU, memory: &mut [u32; MEMORY_SIZE]) {
